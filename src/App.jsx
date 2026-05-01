@@ -7,7 +7,7 @@ import ViewerPanel from './components/ViewerPanel.jsx';
 import PasteModal from './components/PasteModal.jsx';
 import { processMarkdown, SAMPLE_MD } from './utils/markdown.js';
 import { exportPNG, exportPDF } from './utils/export.js';
-import { encodeToURL, decodeFromURL } from './utils/url.js';
+import { loadRecentDocument, saveRecentDocument } from './utils/recentDocument.js';
 
 export default function App() {
   const [markdown, setMarkdown] = useState('');
@@ -23,6 +23,7 @@ export default function App() {
 
   const fileInputRef = useRef(null);
   const viewerWrapperRef = useRef(null);
+  const recentSaveTimerRef = useRef(null);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -33,7 +34,6 @@ export default function App() {
     setMarkdown(md);
     setHtmlContent(processMarkdown(md));
     setSourceLabel(source);
-    encodeToURL(md);
   }, []);
 
   const readFile = useCallback((file) => {
@@ -42,11 +42,36 @@ export default function App() {
     reader.readAsText(file, 'UTF-8');
   }, [handleMarkdown]);
 
-  // URL 해시에서 복원
   useEffect(() => {
-    const md = decodeFromURL();
-    if (md) handleMarkdown(md, 'URL에서 복원됨');
-  }, []);
+    let cancelled = false;
+
+    loadRecentDocument()
+      .then((recent) => {
+        if (cancelled || !recent?.markdown) return;
+        handleMarkdown(recent.markdown, recent.sourceLabel || '최근 문서 복원');
+      })
+      .catch(() => {});
+
+    return () => { cancelled = true; };
+  }, [handleMarkdown]);
+
+  useEffect(() => {
+    if (!markdown.trim()) return;
+
+    if (recentSaveTimerRef.current) {
+      clearTimeout(recentSaveTimerRef.current);
+    }
+
+    recentSaveTimerRef.current = setTimeout(() => {
+      saveRecentDocument({ markdown, sourceLabel }).catch(() => {});
+    }, 400);
+
+    return () => {
+      if (recentSaveTimerRef.current) {
+        clearTimeout(recentSaveTimerRef.current);
+      }
+    };
+  }, [markdown, sourceLabel]);
 
   // data-theme 적용
   useEffect(() => {
