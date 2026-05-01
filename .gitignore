@@ -1,0 +1,10 @@
+.DS_Store
+.claude/
+node_modules/
+dist/
+.vercel/
+.vercel/
+.env
+.env.local
+.env.local.bak
+.env.*.local
